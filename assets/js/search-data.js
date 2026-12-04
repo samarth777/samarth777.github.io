@@ -37,7 +37,18 @@ ninja.data = [{
           handler: () => {
             window.location.href = "/cv/";
           },
-        },{id: "post-bpe-x-ray-vision",
+        },{id: "post-visual-saccades-inside-the-loop",
+        
+          title: "Visual Saccades Inside the Loop",
+        
+        description: "Multimodal looped transformers re-read task-relevant image patches on later passes, swap MoE experts at pass 3, and lock onto corrupted chains of thought.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/loop-lens/";
+          
+        },
+      },{id: "post-bpe-x-ray-vision",
         
           title: "BPE X-Ray Vision",
         
