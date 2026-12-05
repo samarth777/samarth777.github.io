@@ -37,7 +37,9 @@ Pass 3 is the sweet spot, and it is the depth the varloop model was RL-trained a
 
 ### The re-reading is causal
 
-If pass 1 compressed everything the model needs from the image, masking all image keys from pass 2 on would be harmless. Instead it drops pass-3 accuracy below pass-1 accuracy: counting 78.8% → 21.9%, charts 30.8% → 0.0%, AI2D 90.8% → 75.0% (all *p* A. Matched patch sets (relevant vs an equal number of distractor patches). Discordant pairs, distractor vs relevant: Visual-Count 76 vs 6 (p = 1.6 × 10⁻¹⁶), Visual-Chart 40 vs 1 (p = 3.8 × 10⁻¹¹). B. Masking every image key, or freezing image tokens after pass 1. Hover a marker for the McNemar test against the unmasked run."
+If pass 1 compressed everything the model needs from the image, masking all image keys from pass 2 on would be harmless. Instead it drops pass-3 accuracy below pass-1 accuracy: counting 78.8% → 21.9%, charts 30.8% → 0.0%, AI2D 90.8% → 75.0% (all *p* 
+
+A. Matched patch sets (relevant vs an equal number of distractor patches). Discordant pairs, distractor vs relevant: Visual-Count 76 vs 6 (p = 1.6 × 10⁻¹⁶), Visual-Chart 40 vs 1 (p = 3.8 × 10⁻¹¹). B. Masking every image key, or freezing image tokens after pass 1. Hover a marker for the McNemar test against the unmasked run."
 />
 
 Hiding distractor bars even helps a little on charts (30.8% → 36.7%), which fits the idea that later passes are looking for specific bars and clutter gets in the way.
@@ -56,9 +58,9 @@ A. Share of the answer token's attention (trunk layers 11 and 17) that lands on 
 
 ### Image tokens move more than text tokens
 
-Pooled over all 600 items, image tokens change more per pass than prompt-text tokens. The relative step size $\lVert h_p - h_{p-1}\rVert / \lVert h_{p-1}\rVert$ is 0.475 and 0.501 on passes 1→2 and 2→3, against 0.370 and 0.364 for text. The answer token sits between them (0.389, 0.488). All three settle after pass 3 (Figure 6A).
+Pooled over all 600 items, image tokens change more per pass than prompt-text tokens. The relative step size $\lVert h_p - h_{p-1}\rVert$ / $\lVert h_{p-1}\rVert$ is 0.475 and 0.501 on passes 1→2 and 2→3, against 0.370 and 0.364 for text. The answer token sits between them (0.389, 0.488). All three settle after pass 3 (Figure 6A).
 
-Whether that movement matters depends on the task. Freezing image tokens after pass 1, which skips 58–77% of prefill tokens in passes 2–3:
+Whether that movement matters depends on the task. Freezing image tokens after pass 1 skips 58–77% of prefill tokens in passes 2–3:
 
 - **AI2D:** 90.8% → 90.0% (3 vs 4 discordant, *p* = 1.0), so pass-1 image states are enough for diagram lookup.
 - **Visual-Count:** 78.8% → 74.4% (*p* = 0.25), a small, non-significant dip.
