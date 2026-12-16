@@ -37,7 +37,18 @@ ninja.data = [{
           handler: () => {
             window.location.href = "/cv/";
           },
-        },{id: "post-visual-saccades-inside-the-loop",
+        },{id: "post-five-layers-depth-53",
+        
+          title: "Five layers, depth 53",
+        
+        description: "Proving dynamic GHZ preparation for every measurement branch in Lean 4 and tracing the classical dependencies behind Qiskit’s depth count.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/dynamic-ghz/";
+          
+        },
+      },{id: "post-visual-saccades-inside-the-loop",
         
           title: "Visual Saccades Inside the Loop",
         

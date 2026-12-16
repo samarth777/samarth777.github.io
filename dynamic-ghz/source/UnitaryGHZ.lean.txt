@@ -1,0 +1,80 @@
+import DynamicGHZ.State
+
+noncomputable section
+namespace DynamicGHZ
+
+def ladder (n : ℕ) : (k : ℕ) → k < n → State n
+  | 0, h => hadamards n 1 h
+  | k+1, h => applyCX ⟨k, by omega⟩ ⟨k+1, h⟩ (by simp) (ladder n k (by omega))
+
+def unitaryGHZ (n : ℕ) (hn : 2 ≤ n) := ladder n (n-1) (by omega)
+
+variable {n : ℕ}
+
+theorem cx_eval (b : Bitstring n) (c t : Fin n) (e : c ≠ t) (ψ : State n) :
+    applyCX c t e ψ b = ψ (Function.update b t (b t ^^ b c)) := by
+  cases h : b c <;> simp [applyCX, applyX, h]
+
+theorem ladder_eval (k : ℕ) (hk : k < n) (b : Bitstring n) :
+    ladder n k hk b =
+    if ∀ i : Fin n, b i = (if i.val ≤ k then b ⟨0, by omega⟩ else false)
+    then amp else 0 := by
+  induction k generalizing b with
+  | zero =>
+    rw [ladder, hadamards_eval, pow_one]
+    congr 1
+    apply propext
+    constructor
+    · intro a i
+      split
+      · congr 1; ext; simp; omega
+      · exact a i (by omega)
+    · intro a i hi
+      simpa [show ¬ i.val ≤ 0 by omega] using a i
+  | succ k ih =>
+    let c : Fin n := ⟨k, by omega⟩
+    let t : Fin n := ⟨k+1, hk⟩
+    let z : Fin n := ⟨0, by omega⟩
+    have ct : c ≠ t := by simp [c,t]
+    have zt : z ≠ t := by simp [z,t]
+    rw [ladder, cx_eval, ih]
+    congr 1
+    apply propext
+    change (∀ i : Fin n, Function.update b t (b t ^^ b c) i =
+      (if i.val ≤ k then Function.update b t (b t ^^ b c) z else false)) ↔
+      ∀ i : Fin n, b i = (if i.val ≤ k+1 then b z else false)
+    simp only [Function.update_of_ne zt]
+    constructor
+    · intro a i
+      by_cases e : i = t
+      · subst i
+        have hc : b c = b z := by simpa [ct, show c.val ≤ k from le_rfl] using a c
+        have ht := a t
+        simp [show ¬ t.val ≤ k by simp [t], hc] at ht
+        simpa [show t.val ≤ k+1 from le_rfl] using ht
+      · have ne : i.val ≠ k+1 := fun eq => e (Fin.ext eq)
+        simpa [e, show (i.val ≤ k) ↔ (i.val ≤ k+1) by omega] using a i
+    · intro a i
+      by_cases e : i = t
+      · subst i
+        have hc : b c = b z := by simpa [show c.val ≤ k+1 by simp [c]] using a c
+        have ht : b t = b z := by simpa [show t.val ≤ k+1 from le_rfl] using a t
+        simp [show ¬ t.val ≤ k by simp [t], hc, ht]
+      · have ne : i.val ≠ k+1 := fun eq => e (Fin.ext eq)
+        simpa [e, show (i.val ≤ k) ↔ (i.val ≤ k+1) by omega] using a i
+
+theorem uniform_iff (b : Bitstring n) (z : Fin n) :
+    Uniform b ↔ ∀ i, b i = b z := by
+  constructor
+  · rintro (h|h) i <;> rw [h i,h z]
+  · intro a
+    cases h : b z
+    · exact Or.inl (fun i => (a i).trans h)
+    · exact Or.inr (fun i => (a i).trans h)
+
+theorem unitaryGHZ_eq (n : ℕ) (hn : 2 ≤ n) : unitaryGHZ n hn = ghzState n := by
+  funext b
+  simp only [unitaryGHZ, ladder_eval, ghzState, uniform_iff b ⟨0, by omega⟩,
+    (show ∀ i : Fin n, i.val ≤ n-1 from fun i => by omega), ↓reduceIte]
+
+end DynamicGHZ

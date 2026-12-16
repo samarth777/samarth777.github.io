@@ -1,0 +1,57 @@
+import Mathlib.Data.Complex.Basic
+import Mathlib.Analysis.Real.Sqrt
+import Mathlib.Tactic.NormNum
+
+noncomputable section
+namespace DynamicGHZ
+
+abbrev Bitstring (n : ℕ) := Fin n → Bool
+abbrev State (n : ℕ) := Bitstring n → ℂ
+def amp : ℂ := 1 / (Real.sqrt 2 : ℂ)
+def ketZero (n : ℕ) : State n := fun b => if ∀ i, b i = false then 1 else 0
+def Uniform {n : ℕ} (b : Bitstring n) := (∀ i, b i = false) ∨ (∀ i, b i = true)
+open scoped Classical in
+def ghzState (n : ℕ) : State n := fun b => if Uniform b then amp else 0
+
+variable {n : ℕ}
+def applyX (i : Fin n) (ψ : State n) : State n :=
+  fun b => ψ (Function.update b i (!b i))
+def applyCX (c t : Fin n) (_h : c ≠ t) (ψ : State n) : State n :=
+  fun b => if b c then applyX t ψ b else ψ b
+def applyH (i : Fin n) (ψ : State n) : State n := fun b =>
+  amp * (ψ (Function.update b i false) +
+    (if b i then -1 else 1) * ψ (Function.update b i true))
+
+/-- H on the first k wires of an n-wire register. -/
+def hadamards (n : ℕ) : (k : ℕ) → k ≤ n → State n
+  | 0, _ => ketZero n
+  | k+1, h => applyH ⟨k, by omega⟩ (hadamards n k (by omega))
+
+theorem hadamards_eval (k : ℕ) (h : k ≤ n) (b : Bitstring n) :
+    hadamards n k h b = if ∀ i : Fin n, k ≤ i.val → b i = false then amp^k else 0 := by
+  induction k generalizing b with
+  | zero => simp [hadamards, ketZero]
+  | succ k ih =>
+    let t : Fin n := ⟨k, by omega⟩
+    have yes : (∀ i : Fin n, k ≤ i.val → Function.update b t false i = false) ↔
+        ∀ i : Fin n, k+1 ≤ i.val → b i = false := by
+      constructor
+      · intro a i hi
+        have e : i ≠ t := by intro e; subst i; simp [t] at hi
+        simpa [e] using a i (by omega)
+      · intro a i hi
+        by_cases e : i = t
+        · simp [e]
+        have ne : i.val ≠ k := fun eq => e (Fin.ext eq)
+        simpa [e] using a i (by omega)
+    have no : ¬ ∀ i : Fin n, k ≤ i.val → Function.update b t true i = false := by
+      intro a
+      simpa using a t (by exact Nat.le_refl k)
+    rw [hadamards, applyH, ih, ih]
+    change amp * ((if ∀ i : Fin n, k ≤ i.val → Function.update b t false i = false
+      then amp^k else 0) + _ * (if ∀ i : Fin n, k ≤ i.val → Function.update b t true i = false
+      then amp^k else 0)) = _
+    simp only [yes, if_neg no, mul_zero, add_zero]
+    split <;> simp [pow_succ']
+
+end DynamicGHZ

@@ -1,0 +1,87 @@
+import DynamicGHZ.Dynamic
+import DynamicGHZ.UnitaryGHZ
+
+noncomputable section
+namespace DynamicGHZ
+open scoped Classical
+variable {n : ℕ}
+
+def left (i : Fin (n-1)) : Fin n := ⟨i.val, by omega⟩
+def right (i : Fin (n-1)) : Fin n := ⟨i.val+1, by omega⟩
+
+def scan (m : Bitstring (n-1)) : ℕ → Bool
+  | 0 => false
+  | j+1 => scan m j ^^ (if h : j < n-1 then m ⟨j,h⟩ else false)
+
+def parity (m : Bitstring (n-1)) : Bitstring n := fun j => scan m j.val
+
+theorem parity_step (m : Bitstring (n-1)) (i : Fin (n-1)) :
+    parity m (right i) = (parity m (left i) ^^ m i) := by
+  simp [parity, right, left, scan]
+
+/-- The data basis index is unchanged by both CX layers. At each fixed
+    data index, the controlled gates act as conditional Xs on the ancillas. -/
+abbrev Joint (n : ℕ) := Bitstring n → State (n-1)
+
+def prepare (n : ℕ) : Joint n :=
+  fun b a => hadamards n n le_rfl b * ketZero (n-1) a
+
+def cxLayer (control : Fin (n-1) → Fin n) (ψ : Joint n) : Joint n :=
+  fun b => parallelX (fun i => b (control i)) (ψ b)
+
+def measured (m : Bitstring (n-1)) : State n := fun b =>
+  measureLayer m (cxLayer right (cxLayer left (prepare n)) b) (n-1) le_rfl m
+
+def dynamicGHZ_branch (n : ℕ) (_hn : 2 ≤ n) (m : Bitstring (n-1)) : State n :=
+  parallelX (parity m) (measured m)
+
+theorem uniform_adjacent (hn : 2 ≤ n) (b : Bitstring n) :
+    Uniform b ↔ ∀ i : Fin (n-1), b (left i) = b (right i) := by
+  rw [uniform_iff b ⟨0, by omega⟩]
+  constructor
+  · intro h i
+    rw [h (left i), h (right i)]
+  · intro h j
+    obtain ⟨k,hk⟩ := j
+    induction k with
+    | zero => rfl
+    | succ k ih =>
+      exact (h ⟨k, by omega⟩).symm.trans (ih (by omega))
+
+private theorem edge (l r p m : Bool) :
+    ((m ^^ r ^^ l) = false) ↔ (l ^^ p) = (r ^^ (p ^^ m)) := by
+  cases l <;> cases r <;> cases p <;> cases m <;> decide
+
+theorem measured_eval (hn : 2 ≤ n) (m : Bitstring (n-1)) (b : Bitstring n) :
+    measured m b = if Uniform (xorBits b (parity m)) then amp^n else 0 := by
+  have eq : (∀ i : Fin (n-1), (m i ^^ b (right i) ^^ b (left i)) = false) ↔
+      Uniform (xorBits b (parity m)) := by
+    rw [uniform_adjacent hn]
+    apply forall_congr'
+    intro i
+    simp only [xorBits, parity_step]
+    exact edge _ _ _ _
+  rw [measured, measured_component, cxLayer, parallelX_eval, cxLayer, parallelX_eval]
+  rw [← eq]
+  simp [prepare, hadamards_eval, ketZero, xorBits]
+
+theorem two_strings (b p : Bitstring n) :
+    Uniform (xorBits b p) ↔ b = p ∨ b = (fun i => !(p i)) := by
+  simp only [Uniform, xorBits, funext_iff]
+  apply or_congr <;> apply forall_congr' <;> intro i <;>
+    cases b i <;> cases p i <;> decide
+
+theorem measured_support (hn : 2 ≤ n) (m : Bitstring (n-1)) (b : Bitstring n) :
+    measured m b = if b = parity m ∨ b = (fun i => !(parity m i)) then amp^n else 0 := by
+  rw [measured_eval hn, two_strings]
+  split <;> simp_all
+
+theorem correction (b p : Bitstring n) : xorBits (xorBits b p) p = b := by
+  funext i
+  simp [xorBits]
+
+theorem corrected_eval (hn : 2 ≤ n) (m : Bitstring (n-1)) (b : Bitstring n) :
+    dynamicGHZ_branch n hn m b = if Uniform b then amp^n else 0 := by
+  rw [dynamicGHZ_branch, parallelX_eval, measured_eval hn, correction]
+
+end DynamicGHZ
