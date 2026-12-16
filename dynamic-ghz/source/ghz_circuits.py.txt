@@ -1,0 +1,36 @@
+"""Data wires come first. Syndrome bit i records data[i] XOR data[i+1]."""
+from qiskit import ClassicalRegister, QuantumCircuit, QuantumRegister
+from qiskit.circuit.classical import expr
+
+
+def _check(n: int):
+    if type(n) is not int or n < 2:
+        raise ValueError("n must be an integer >= 2")
+
+
+def build_unitary_ghz(n: int) -> QuantumCircuit:
+    _check(n)
+    qc = QuantumCircuit(n, name="ladder")
+    qc.h(0)
+    for i in range(n - 1):
+        qc.cx(i, i + 1)
+    return qc
+
+
+def build_dynamic_ghz(n: int) -> QuantumCircuit:
+    _check(n)
+    data = QuantumRegister(n, "data")
+    anc = QuantumRegister(n - 1, "anc")
+    m = ClassicalRegister(n - 1, "m")
+    qc = QuantumCircuit(data, anc, m, name="parity")
+    qc.h(data)
+    qc.cx(data[:-1], anc)
+    qc.cx(data[1:], anc)
+    qc.measure(anc, m)
+    prefix = expr.lift(m[0])
+    for j in range(1, n):
+        if j > 1:
+            prefix = expr.bit_xor(prefix, m[j - 1])
+        with qc.if_test(prefix):
+            qc.x(data[j])
+    return qc

@@ -1,0 +1,83 @@
+"""Compare Qiskit depth with parallel read-only classical fan-out."""
+import argparse
+import csv
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from qiskit.circuit.classical import expr
+
+from ghz_circuits import build_dynamic_ghz, build_unitary_ghz
+
+
+def parallel_depth(qc):
+    """ASAP schedule for these builders. Classical reads do not occupy a bit."""
+    ready = dict.fromkeys(qc.qubits + qc.clbits, 0)
+    for inst in qc.data:
+        name = inst.operation.name
+        reads = []
+        if name == "if_else":
+            body, = inst.operation.blocks
+            assert body.count_ops() == {"x": 1}
+            reads = [var.var for var in expr.iter_vars(inst.operation.condition)]
+        elif name not in {"h", "cx", "measure"}:
+            raise ValueError(name)
+        writes = list(inst.qubits)
+        if name == "measure":
+            writes.extend(inst.clbits)
+        end = 1 + max(ready[bit] for bit in writes + reads)
+        for bit in writes:
+            ready[bit] = end
+    return max(ready.values())
+
+
+def sweep(limit):
+    for n in range(2, limit+1):
+        ladder, dynamic = build_unitary_ghz(n), build_dynamic_ghz(n)
+        yield n, ladder.depth(), dynamic.depth(), parallel_depth(dynamic)
+
+
+def render(rows, output):
+    ns, ladder, raw, parallel = zip(*rows)
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.9), sharey=True)
+    fig.subplots_adjust(left=.08, right=.97, top=.74, bottom=.22, wspace=.14)
+    fig.text(.06, .91, "GHZ preparation depth", fontsize=19, weight="bold", color="#142a43")
+    fig.text(.06, .845, "The same two circuits under different classical scheduling assumptions.",
+             fontsize=11, color="#475569")
+    for ax, title, values in zip(axes, ["Qiskit  depth()", "Parallel classical reads"], [raw, parallel]):
+        ax.set_title(title, loc="left", weight="bold", fontsize=12, pad=10)
+        ax.plot(ns, ladder, color="#3456b5", lw=2.5, label="CX ladder")
+        ax.plot(ns, values, color="#00846e", lw=2.5, label="Dynamic GHZ")
+        ax.set_xlabel("Data qubits", labelpad=7)
+        ax.spines[:].set_visible(False)
+        ax.grid(axis="y", color="#e2e8f0")
+        ax.set_axisbelow(True)
+        ax.tick_params(length=0, colors="#475569", pad=6)
+        ax.set_xlim(2, ns[-1])
+        ax.set_ylim(bottom=0)
+        ax.legend(frameon=False, loc="upper left")
+    axes[0].set_ylabel("Depth", labelpad=8)
+    fig.text(.06, .055, "Parallel model counts measurement and conditional X as one layer each. XOR latency is excluded.",
+             fontsize=9, color="#475569")
+    fig.savefig(output / "depth.png", dpi=180, facecolor="white")
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--max-n", type=int, default=30)
+    parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[1] / "results")
+    args = parser.parse_args()
+    if args.max_n < 3:
+        parser.error("--max-n must be at least 3")
+    args.out.mkdir(parents=True, exist_ok=True)
+    rows = list(sweep(args.max_n))
+    with (args.out / "depth.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["n", "ladder_qiskit", "dynamic_qiskit", "dynamic_parallel"])
+        writer.writerows(rows)
+    print("   n    ladder    dynamic    parallel")
+    for n, u, d, p in rows:
+        print(f"{n:4d}{u:10d}{d:11d}{p:12d}")
+    render(rows, args.out)

@@ -1,0 +1,64 @@
+"""Independent checks of populations, phases and the measured register."""
+import numpy as np
+import pytest
+from qiskit import ClassicalRegister
+from qiskit_aer import AerSimulator
+
+from ghz_circuits import build_dynamic_ghz, build_unitary_ghz
+
+SIM = AerSimulator(method="statevector", max_parallel_threads=4)
+SIZES = [2, 3, 4, 6, 8]
+
+
+@pytest.mark.parametrize("n", SIZES)
+@pytest.mark.parametrize("builder", [build_unitary_ghz, build_dynamic_ghz])
+def test_counts(n, builder):
+    qc = builder(n)
+    data = ClassicalRegister(n, "readout")
+    qc.add_register(data)
+    qc.measure(range(n), data)
+    shots = 2048
+    result = SIM.run(qc, shots=shots, seed_simulator=1400+n).result()
+    assert result.success
+    counts = result.get_counts().int_outcomes()
+    # Ancilla measurements occupy the low classical bits.
+    offset = qc.num_clbits - n
+    assert {x >> offset for x in counts} == {0, 2**n-1}
+    zero = sum(v for x, v in counts.items() if x >> offset == 0)
+    assert abs(zero/shots - 0.5) < 0.05
+
+
+@pytest.mark.parametrize("n", SIZES)
+def test_branch_statevectors(n):
+    ladder = build_unitary_ghz(n)
+    ladder.save_statevector()
+    expected = np.zeros(2**n, dtype=complex)
+    expected[[0, -1]] = 1/np.sqrt(2)
+    actual = SIM.run(ladder, shots=1).result().get_statevector()
+    np.testing.assert_allclose(actual.data, expected, atol=1e-12, rtol=0)
+
+    qc = build_dynamic_ghz(n)
+    qc.save_statevector(pershot=True)
+    result = SIM.run(qc, shots=32, memory=True, seed_simulator=710+n).result()
+    assert result.success
+    states = result.data()["statevector"]
+    assert len(states) == 32
+    for syndrome, state in zip(result.get_memory(), states, strict=True):
+        # Aer indexes the data bits first (least significant).
+        joint = np.zeros((2**(n-1), 2**n), dtype=complex)
+        joint[int(syndrome, 2)] = expected
+        np.testing.assert_allclose(state.data, joint.ravel(), atol=1e-12, rtol=0)
+
+
+@pytest.mark.parametrize("builder", [build_unitary_ghz, build_dynamic_ghz])
+def test_out_of_domain(builder):
+    with pytest.raises(ValueError):
+        builder(1)
+
+
+def test_depth_models():
+    from benchmark_depth import sweep
+    for n, unitary, dynamic, parallel in sweep(50):
+        assert unitary == n
+        assert dynamic == n + 3  # Pinned Qiskit version counts shared classical reads.
+        assert parallel == 5

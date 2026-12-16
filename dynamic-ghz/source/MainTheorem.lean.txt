@@ -1,0 +1,66 @@
+import DynamicGHZ.DynamicGHZ
+
+noncomputable section
+namespace DynamicGHZ
+
+def scale (k : ℕ) : ℂ := (Real.sqrt ((2 : ℝ)^k) : ℂ)
+
+theorem scale_mul (k : ℕ) : scale k * amp^k = 1 := by
+  have nz : (Real.sqrt 2 : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.sqrt_pos.2 (by norm_num : (0:ℝ) < 2)).ne'
+  unfold scale amp
+  have hp : Real.sqrt ((2:ℝ)^k) = Real.sqrt 2 ^ k := by
+    induction k with
+    | zero => simp
+    | succ k ih => rw [pow_succ', Real.sqrt_mul (by norm_num : (0:ℝ) ≤ 2), ih, pow_succ']
+  rw [hp, Complex.ofReal_pow, ← mul_pow]
+  simp [nz]
+
+def renormalize {n : ℕ} (ψ : State n) : State n := fun b => scale (n-1) * ψ b
+
+theorem branch_weight (n : ℕ) (hn : 2 ≤ n) (m : Bitstring (n-1)) :
+    dynamicGHZ_branch n hn m = amp^(n-1) • ghzState n := by
+  funext b
+  rw [corrected_eval, Pi.smul_apply, smul_eq_mul, ghzState]
+  split
+  · rw [← pow_succ, Nat.sub_add_cancel (by omega : 1 ≤ n)]
+  · simp
+
+theorem dynamic_ghz_eq_unitary_ghz (n : ℕ) (hn : 2 ≤ n) (m : Bitstring (n-1)) :
+    renormalize (dynamicGHZ_branch n hn m) = unitaryGHZ n hn := by
+  rw [branch_weight, unitaryGHZ_eq]
+  funext b
+  rw [renormalize, Pi.smul_apply, smul_eq_mul, ← mul_assoc, scale_mul, one_mul]
+
+#print axioms dynamic_ghz_eq_unitary_ghz
+
+/-- Protocol stages. The parity stage explicitly contains two disjoint CX rounds. -/
+inductive Stage where
+  | h (wire : ℕ)
+  | cx (control target : ℕ)
+  | hAll (width : ℕ)
+  | parityChecks (edges : ℕ)
+  | measureAnc (width : ℕ)
+  | prefixCorrections (width : ℕ)
+  deriving Repr
+
+abbrev Circuit := List Stage
+def unitaryGHZ_ast (n : ℕ) : Circuit :=
+  .h 0 :: (List.range (n-1)).map (fun i => .cx i (i+1))
+def dynamicGHZ_ast (n : ℕ) : Circuit :=
+  [.hAll n, .parityChecks (n-1), .measureAnc (n-1), .prefixCorrections n]
+
+def circuitDepth (c : Circuit) := c.length
+def parallelDepth (c : Circuit) : ℕ :=
+  (c.map fun s => match s with | .parityChecks _ => 2 | _ => 1).sum
+
+theorem unitaryGHZ_depth (n : ℕ) (hn : 2 ≤ n) :
+    circuitDepth (unitaryGHZ_ast n) = n := by
+  simp [circuitDepth, unitaryGHZ_ast]
+  omega
+
+theorem dynamicGHZ_depth (n : ℕ) : circuitDepth (dynamicGHZ_ast n) = 4 := rfl
+
+theorem dynamic_parallel_depth (n : ℕ) : parallelDepth (dynamicGHZ_ast n) = 5 := rfl
+
+end DynamicGHZ

@@ -1,0 +1,56 @@
+import DynamicGHZ.State
+
+noncomputable section
+namespace DynamicGHZ
+variable {n : ℕ}
+
+def projectZ (i : Fin n) (o : Bool) (ψ : State n) : State n :=
+  fun b => if b i = o then ψ b else 0
+
+def condX (cond : Bool) (i : Fin n) (ψ : State n) : State n :=
+  if cond then applyX i ψ else ψ
+
+def xorBits (a b : Bitstring n) : Bitstring n := fun i => a i ^^ b i
+
+/-- Apply one disjoint conditional X per target. The recursion enumerates a layer. -/
+def xLayer (mask : Bitstring n) (ψ : State n) : (k : ℕ) → k ≤ n → State n
+  | 0, _ => ψ
+  | k+1, h => condX (mask ⟨k, by omega⟩) ⟨k, by omega⟩ (xLayer mask ψ k (by omega))
+
+theorem xLayer_eval (mask b : Bitstring n) (ψ : State n) (k : ℕ) (h : k ≤ n) :
+    xLayer mask ψ k h b =
+      ψ (fun i => if i.val < k then b i ^^ mask i else b i) := by
+  induction k generalizing b with
+  | zero => simp [xLayer]
+  | succ k ih =>
+    let t : Fin n := ⟨k, by omega⟩
+    have step (v : State n) :
+        condX (mask t) t v b = v (Function.update b t (b t ^^ mask t)) := by
+      cases mask t <;> simp [condX, applyX]
+    rw [xLayer, step, ih]
+    congr 1
+    funext i
+    by_cases e : i = t
+    · subst i; simp [t]
+    have ne : i.val ≠ k := fun eq => e (Fin.ext eq)
+    simp [e, show i.val < k ↔ i.val < k+1 by omega]
+
+def parallelX (mask : Bitstring n) (ψ : State n) := xLayer mask ψ n le_rfl
+
+theorem parallelX_eval (mask b : Bitstring n) (ψ : State n) :
+    parallelX mask ψ b = ψ (xorBits b mask) := by
+  simp [parallelX, xLayer_eval]
+  rfl
+
+def measureLayer (m : Bitstring n) (ψ : State n) : (k : ℕ) → k ≤ n → State n
+  | 0, _ => ψ
+  | k+1, h => projectZ ⟨k, by omega⟩ (m ⟨k, by omega⟩) (measureLayer m ψ k (by omega))
+
+/-- Select the measured ancilla component and discard that register. -/
+theorem measured_component (m : Bitstring n) (ψ : State n) (k : ℕ) (h : k ≤ n) :
+    measureLayer m ψ k h m = ψ m := by
+  induction k with
+  | zero => rfl
+  | succ k ih => simp [measureLayer, projectZ, ih]
+
+end DynamicGHZ
