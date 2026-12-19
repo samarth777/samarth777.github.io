@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HastaBench v2 — 3D Bharatanatyam Mudra Reconstruction &amp; Review</title>
+<style>
+  :root{
+    --bg:#fcfcfb; --card:#ffffff; --ink:#0f172a; --ink2:#475569; --ink3:#94a3b8;
+    --line:#e2e8f0; --accent:#0f766e; --accent-bg:#f0fdfa;
+    --ok:#15803d; --ok-bg:#f0fdf4; --warn:#b45309; --warn-bg:#fffbeb;
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.6 var(--sans); -webkit-font-smoothing:antialiased;
+  }
+  /* Fixed shared WebGL canvas painting only inside each .view3d-wrap scissor rect */
+  #gl-canvas{
+    position:fixed; inset:0; width:100vw; height:100vh;
+    pointer-events:none; z-index:15;
+  }
+
+  .wrap{max-width:1240px; margin:0 auto; padding:36px 22px 96px; position:relative}
+
+  /* Research paper header */
+  header.paper{
+    text-align:center; max-width:860px; margin:0 auto 36px; padding-bottom:28px;
+    border-bottom:1px solid var(--line);
+  }
+  .kicker{
+    display:inline-block; font:600 11.5px/1 var(--sans); letter-spacing:.08em;
+    text-transform:uppercase; color:var(--accent); background:var(--accent-bg);
+    border:1px solid #99f6e4; padding:5px 11px; border-radius:999px; margin-bottom:14px;
+  }
+  h1{
+    margin:0 0 12px; font:600 clamp(26px,3.6vw,38px)/1.18 var(--serif);
+    letter-spacing:-.015em; color:var(--ink);
+  }
+  .authors{color:var(--ink2); font-size:14.5px; margin-bottom:14px}
+  .abstract{
+    margin:0 auto; max-width:740px; color:var(--ink2); font-size:15px; text-align:left;
+    background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:14px 18px;
+  }
+  .abstract b{color:var(--ink)}
+
+  /* Stats strip */
+  .stats{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:24px 0 32px;
+  }
+  .stat{
+    background:var(--card); border:1px solid var(--line); border-radius:10px;
+    padding:12px 14px; text-align:center;
+  }
+  .stat .v{font:700 22px/1.15 var(--sans); color:var(--ink)}
+  .stat .l{font-size:12px; color:var(--ink2); margin-top:3px}
+
+  /* Section headings */
+  section{margin-top:42px}
+  h2{
+    margin:0 0 10px; font:600 22px/1.25 var(--serif); color:var(--ink);
+    display:flex; align-items:baseline; gap:10px;
+  }
+  h2 .secnum{font:600 13px var(--mono); color:var(--accent)}
+  .lead{margin:0 0 18px; color:var(--ink2); max-width:820px; font-size:14.5px}
+
+  /* Pipeline figure */
+  figure.pipe{
+    margin:0; background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:16px; box-shadow:0 1px 3px rgba(15,23,42,.04);
+  }
+  figure.pipe img{width:100%; height:auto; display:block; border-radius:6px}
+  figure.pipe figcaption{
+    margin-top:12px; padding-top:10px; border-top:1px solid var(--line);
+    font-size:13.2px; color:var(--ink2); line-height:1.55;
+  }
+  figure.pipe figcaption b{color:var(--ink)}
+
+  /* Method 4-step grid */
+  .steps{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:16px;
+  }
+  .step{
+    background:var(--card); border:1px solid var(--line); border-radius:10px;
+    padding:13px 14px; font-size:13px; color:var(--ink2);
+  }
+  .step .st{font:600 13.5px var(--sans); color:var(--ink); margin-bottom:5px}
+
+  /* Sticky review & filter toolbar */
+  .toolbar{
+    position:sticky; top:0; z-index:30;
+    background:rgba(252,252,251,.94); backdrop-filter:blur(8px);
+    border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    padding:10px 14px; margin:24px -14px 20px;
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .tabs{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+  button.pill{
+    appearance:none; border:1px solid var(--line); background:var(--card); color:var(--ink2);
+    font:500 12.5px var(--sans); padding:6px 11px; border-radius:999px; cursor:pointer;
+    transition:all .12s;
+  }
+  button.pill:hover{border-color:#94a3b8; color:var(--ink)}
+  button.pill.on{background:var(--ink); border-color:var(--ink); color:#fff}
+  .search{
+    border:1px solid var(--line); background:var(--card); border-radius:999px;
+    padding:6px 12px; font:13px var(--sans); color:var(--ink); width:165px; outline:none;
+  }
+  .search:focus{border-color:var(--accent)}
+  .rev-actions{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .progress{font:600 12.5px var(--mono); color:var(--accent); background:var(--accent-bg);
+    border:1px solid #99f6e4; padding:5px 10px; border-radius:999px}
+  button.primary{
+    appearance:none; border:1px solid var(--accent); background:var(--accent); color:#fff;
+    font:600 12.5px var(--sans); padding:6px 12px; border-radius:8px; cursor:pointer;
+  }
+  button.primary:hover{background:#0d5f59}
+
+  /* Mudra Gallery Grid */
+  .grid{
+    display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:18px;
+  }
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    overflow:hidden; display:flex; flex-direction:column;
+    box-shadow:0 1px 3px rgba(15,23,42,.04);
+  }
+  .card.status-ok{border-color:#86efac}
+  .card.status-edit{border-color:#fcd34d}
+  .card-head{
+    padding:12px 15px 10px; border-bottom:1px solid var(--line);
+    display:flex; justify-content:space-between; align-items:flex-start; gap:10px;
+  }
+  .card-title{font:600 17px/1.2 var(--serif); color:var(--ink)}
+  .card-meaning{font:italic 13px var(--serif); color:var(--ink2); margin-left:6px}
+  .badge{
+    font:600 10.5px var(--mono); text-transform:uppercase; letter-spacing:.04em;
+    padding:3px 7px; border-radius:5px; white-space:nowrap;
+    background:#f1f5f9; color:var(--ink2); border:1px solid var(--line);
+  }
+  .badge.sam{background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe}
+  .badge.mov{background:#fef3c7; color:#92400e; border-color:#fde68a}
+  .card-desc{
+    padding:8px 15px; font-size:12.8px; color:var(--ink2); background:#fafaf9;
+    border-bottom:1px solid var(--line); line-height:1.48;
+  }
+
+  /* Split photo + 3D viewport */
+  .stage-row{
+    display:grid; grid-template-columns:0.86fr 1.14fr; border-bottom:1px solid var(--line);
+  }
+  .ref-pane{
+    position:relative; background:#09090b; display:flex; align-items:center; justify-content:center;
+    min-height:255px; border-right:1px solid var(--line); overflow:hidden;
+  }
+  .ref-pane img{width:100%; height:255px; object-fit:contain; display:block}
+  .ref-toggle{
+    position:absolute; bottom:8px; left:8px; display:flex; gap:4px;
+  }
+  .mini-btn{
+    appearance:none; border:1px solid rgba(255,255,255,.22); background:rgba(15,23,42,.72);
+    color:#e2e8f0; font:500 11px var(--sans); padding:3px 7px; border-radius:5px; cursor:pointer;
+  }
+  .mini-btn.on{background:#fff; color:#0f172a; border-color:#fff}
+
+  /* Transparent 3D viewport slot (painted by shared #gl-canvas underneath!) */
+  .view3d-wrap{
+    position:relative; height:255px; background:#cfd6e0;
+    cursor:grab; touch-action:none; user-select:none;
+  }
+  .view3d-wrap:active{cursor:grabbing}
+  .view3d-hint{
+    position:absolute; top:7px; left:9px; z-index:20; pointer-events:none;
+    font:500 10.5px var(--sans); color:#334155; background:rgba(255,255,255,.82);
+    padding:2px 7px; border-radius:999px;
+  }
+  .expand-btn{
+    position:absolute; top:7px; right:8px; z-index:20;
+    appearance:none; border:1px solid rgba(15,23,42,.15); background:rgba(255,255,255,.88);
+    color:var(--ink); font:600 11px var(--sans); padding:3px 8px; border-radius:6px; cursor:pointer;
+  }
+  .expand-btn:hover{background:#fff}
+
+  /* Camera presets + skeleton toggle */
+  .cam-bar{
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px;
+    padding:7px 12px; background:#f8fafc; border-bottom:1px solid var(--line);
+  }
+  .cam-group{display:flex; gap:4px; flex-wrap:wrap}
+  button.cam{
+    appearance:none; border:1px solid var(--line); background:#fff; color:var(--ink2);
+    font:500 11.5px var(--sans); padding:3px 8px; border-radius:5px; cursor:pointer;
+  }
+  button.cam:hover{border-color:#94a3b8; color:var(--ink)}
+  button.cam.on{background:var(--ink); border-color:var(--ink); color:#fff}
+
+  /* Dancer validation strip */
+  .review-bar{
+    padding:9px 12px; display:flex; align-items:center; gap:7px; flex-wrap:wrap;
+    background:#fff;
+  }
+  button.vbtn{
+    appearance:none; border:1px solid var(--line); background:#fff; color:var(--ink2);
+    font:600 12px var(--sans); padding:5px 10px; border-radius:6px; cursor:pointer;
+  }
+  button.vbtn.ok.on{background:var(--ok-bg); border-color:#4ade80; color:var(--ok)}
+  button.vbtn.edit.on{background:var(--warn-bg); border-color:#fbbf24; color:var(--warn)}
+  .note-in{
+    flex:1; min-width:140px; border:1px solid var(--line); border-radius:6px;
+    padding:5px 9px; font:12.5px var(--sans); color:var(--ink); outline:none;
+  }
+  .note-in:focus{border-color:var(--accent)}
+
+  /* Fullscreen 3D Modal */
+  #modal{
+    position:fixed; inset:0; z-index:60; background:rgba(15,23,42,.72);
+    display:none; align-items:center; justify-content:center; padding:18px;
+  }
+  #modal.open{display:flex}
+  .modal-box{
+    background:#fff; border-radius:14px; width:min(1040px,96vw); max-height:92vh;
+    overflow:hidden; display:flex; flex-direction:column;
+    box-shadow:0 24px 60px rgba(0,0,0,.35);
+  }
+  .modal-head{
+    padding:12px 18px; border-bottom:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+  }
+  .modal-body{
+    display:grid; grid-template-columns:0.85fr 1.15fr; min-height:480px;
+  }
+  .modal-ref{
+    background:#09090b; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:12px; border-right:1px solid var(--line);
+  }
+  .modal-ref img{max-width:100%; max-height:430px; object-fit:contain}
+  #modal-3d{position:relative; width:100%; height:480px; cursor:grab; touch-action:none}
+  #modal-3d:active{cursor:grabbing}
+  #modal-3d canvas{display:block; width:100%!important; height:100%!important}
+
+  /* Toast notification */
+  #toast{
+    position:fixed; bottom:22px; left:50%; transform:translateX(-50%);
+    background:#0f172a; color:#fff; padding:9px 16px; border-radius:999px;
+    font:500 13px var(--sans); z-index:90; opacity:0; pointer-events:none;
+    transition:opacity .2s;
+  }
+  #toast.show{opacity:1}
+
+  footer{
+    margin-top:56px; padding-top:20px; border-top:1px solid var(--line);
+    font-size:12.5px; color:var(--ink2); text-align:center;
+  }
+
+  @media (max-width: 960px){
+    .grid{grid-template-columns:1fr}
+    .stats, .steps{grid-template-columns:repeat(2,1fr)}
+    .modal-body{grid-template-columns:1fr}
+    #modal-3d{height:360px}
+  }
+  @media (max-width: 560px){
+    .stage-row{grid-template-columns:1fr}
+    .ref-pane{min-height:200px; border-right:0; border-bottom:1px solid var(--line)}
+    .ref-pane img{height:200px}
+    .view3d-wrap{height:260px}
+    .stats, .steps{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<canvas id="gl-canvas"></canvas>
+
+<div class="wrap">
+  <header class="paper">
+    <div class="kicker">HastaBench v2 · Interactive 3D Target Validation</div>
+    <h1>From Classical Studio Photography to Interactive 3D Bharatanatyam Mudras</h1>
+    <div class="authors">
+      28 Asamyuta (Single-Hand) &amp; 5 Samyuta (Two-Hand) Hastas · Kalakshetra Form · Expert Dancer Review Sheet
+    </div>
+    <div class="abstract">
+      <b>Purpose of this page.</b> Rather than manually guessing 3D joint angles from text definitions, we reconstruct
+      each Bharatanatyam <em>hasta</em> directly from high-resolution studio photographs using a 3D hand mesh recovery
+      transformer (<b>WiLoR</b>) and retarget the resulting 3D pose onto an anatomically articulated, UV-textured
+      26-DOF human hand (<b>NIMBLE</b> in MuJoCo). Below is the complete pipeline followed by an interactive 360° 3D
+      viewer for every mudra so a Bharatanatyam dancer can inspect each hand from every angle and mark any pose
+      that needs correction.
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="v">33</div><div class="l">Reconstructed mudras (28 single + 5 two-hand)</div></div>
+    <div class="stat"><div class="v">26 DOF</div><div class="l">Anatomical hand joints (wrist, palm arch, thumb, fingers)</div></div>
+    <div class="stat"><div class="v">0.0 mm</div><div class="l">Median interpenetration after physics settling</div></div>
+    <div class="stat"><div class="v">0 / 702</div><div class="l">Cross-mudra scorer confusions (27/27 unique)</div></div>
+  </div>
+
+  <section id="pipeline">
+    <h2><span class="secnum">01</span> 2D-to-3D Reconstruction Pipeline</h2>
+    <p class="lead">
+      Every mudra passes through the same automated five-stage pipeline—from curated studio photography to
+      physics-valid 3D targets—followed by human dancer validation on this page.
+    </p>
+    <figure class="pipe">
+      <img src="img/pipeline.png" alt="5-stage 2D-to-3D mudra reconstruction pipeline diagram">
+      <figcaption>
+        <b>Figure 1. End-to-end 2D-to-3D mudra target generation pipeline (illustrated on <em>Mayura</em>).</b>
+        <b>(1) Studio Reference:</b> High-resolution (1000×800) Kalakshetra-style Bharatanatyam studio photographs
+        (Dr. Rajashree Warrier, NatyasutraOnline) provide clean silhouettes and consistent school conventions across
+        all 28 Asamyuta and 5 Samyuta hastas.
+        <b>(2) 3D Hand Recovery:</b> Each image is processed with <em>WiLoR</em> (YOLOv8 hand detector + ViT-H
+        transformer), recovering 21 anatomical 3D keypoints, handedness (R/L), a 3D surface mesh, and camera projection
+        at 100% detection across single- and two-hand images.
+        <b>(3) Canonical 3D Pose:</b> Left-hand photos are mirrored across the sagittal plane so all single-hand
+        targets share a canonical right-hand carpal frame; scale-invariant unit bone directions and proportion-normalized
+        3D keypoints remove dancer-to-model hand-size differences.
+        <b>(4) Physics Retargeting:</b> Constrained nonlinear least-squares IK fits the 26-DOF textured NIMBLE hand
+        (including 2-DOF wrist flexion/deviation and 2-DOF ring/little metacarpal palm arch) under explicit fingertip
+        contact, separation, and zero-interpenetration constraints, followed by 400 steps of MuJoCo physics settling.
+        <b>(5) 360° Expert Validation:</b> Every settled 3D mudra is exported to this WebGL viewer for full-angle
+        inspection by a Bharatanatyam dancer.
+      </figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <div class="st">1 · Reference Curation</div>
+        Collected 60 online photos across NatyasutraOnline and Wikimedia Commons; visually audited both sets and
+        selected the studio-lit NatyasutraOnline Kalakshetra series for uniform lighting and canonical mudra accuracy.
+      </div>
+      <div class="step">
+        <div class="st">2 · 3D Scan Recovery (WiLoR)</div>
+        Ran ViT-H WiLoR on an A100 GPU. Detected every single-hand pose and both right/left hands on all 5 two-hand
+        Samyuta gestures. Click <em>3D Overlay</em> on any photo below to inspect the raw reprojection.
+      </div>
+      <div class="step">
+        <div class="st">3 · Anatomical 26-DOF Hand</div>
+        Upgraded from a flat 21-DOF WebXR mesh to MRI-derived NIMBLE (5,539 vertices, palm creases, tendons, nails,
+        seamless forearm) adding wrist flex/dev, 4th/5th metacarpal palm cupping, and thumb MCP abduction.
+      </div>
+      <div class="step">
+        <div class="st">4 · Contact &amp; Physics Settle</div>
+        Enforced required fingertip contacts (≤4.5 mm), separation constraints, and soft-tissue-fitted multi-capsule
+        collision avoidance, then settled physically in MuJoCo. All 33/33 targets pass with 0/702 scorer confusions.
+      </div>
+    </div>
+  </section>
+
+  <section id="gallery">
+    <h2><span class="secnum">02</span> Interactive 3D Mudra Gallery</h2>
+    <p class="lead">
+      <b>Drag any 3D hand to rotate 360° in all directions</b>, scroll or pinch to zoom, use preset camera buttons
+      (<em>Front · 3/4 · Side · Back · Top</em>), or click <b>Expand ↗</b> for a large close-up. Mark each mudra
+      as <b>✓ Accurate</b> or <b>✎ Needs edit</b> with a quick note, then click <b>Copy Review Summary</b> to send
+      your feedback back.
+    </p>
+
+    <div class="toolbar">
+      <div class="tabs">
+        <button class="pill on" data-filter="all">All (33)</button>
+        <button class="pill" data-filter="asamyuta">Single-Hand · Asamyuta (28)</button>
+        <button class="pill" data-filter="samyuta">Two-Hand · Samyuta (5)</button>
+        <button class="pill" data-filter="edit">Needs Edit (<span id="cnt-edit">0</span>)</button>
+        <input id="search" class="search" type="search" placeholder="Search mudra…">
+      </div>
+      <div class="rev-actions">
+        <span class="progress" id="rev-progress">0 / 33 reviewed</span>
+        <button class="primary" id="btn-copy">Copy Review Summary</button>
+        <button class="pill" id="btn-dl">Download JSON</button>
+      </div>
+    </div>
+
+    <div class="grid" id="mudra-grid"></div>
+  </section>
+
+  <footer>
+    HastaBench v2 · Hand mesh: NIMBLE (SIGGRAPH 2022, CC BY 4.0) · 3D pose recovery: WiLoR (CVPR 2025) ·
+    Studio reference photos: NatyasutraOnline (Kalakshetra style) · Physics: MuJoCo 4.0 · Viewer: Three.js
+  </footer>
+</div>
+
+<!-- Fullscreen 3D inspector modal -->
+<div id="modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <strong id="m-title" style="font:600 20px var(--serif)"></strong>
+        <span id="m-meaning" style="font:italic 14px var(--serif);color:var(--ink2);margin-left:8px"></span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <div id="m-cams" class="cam-group"></div>
+        <button class="pill" id="m-skel">3D Keypoints</button>
+        <button class="pill" id="m-close">✕ Close</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-ref">
+        <img id="m-img" src="" alt="">
+        <div style="margin-top:10px;display:flex;gap:6px">
+          <button class="mini-btn on" id="m-ref-photo">Studio Photo</button>
+          <button class="mini-btn" id="m-ref-ov">WiLoR 3D Overlay</button>
+        </div>
+        <div id="m-desc" style="color:#cbd5e1;font-size:12.5px;margin-top:10px;text-align:center;max-width:340px"></div>
+      </div>
+      <div id="modal-3d"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="data/hand1.js"></script>
+<script src="data/hand2.js"></script>
+<script src="data/mudras.js"></script>
+<script src="review.js"></script>
+</body>
+</html>
