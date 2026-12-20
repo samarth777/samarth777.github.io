@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-review-version="2">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HastaBench Review v2 · 33 interactive 3D hand targets</title>
+  <link rel="stylesheet" href="review.css">
+  <style>
+    .target-status {display:inline-block; margin-left:6px; color:var(--accent); font:600 11px var(--sans)}
+    .downloads {display:flex; gap:16px; justify-content:center; flex-wrap:wrap; margin:15px 0}
+    a {color:var(--accent)}
+    .modal-body {overflow:auto; min-height:0}
+    @media(max-width:960px) { .modal-body {display:flex; flex-direction:column} #modal-3d {order:-1; min-height:42vh} .modal-ref img {max-height:22vh} }
+    [hidden] {display:none!important}
+  </style>
+</head>
+<body>
+<canvas id="gl-canvas" aria-hidden="true"></canvas>
+<main class="wrap">
+  <header class="paper">
+    <div class="kicker">HastaBench · Review v2</div>
+    <h1>Bharatanatyam hand targets in 360°</h1>
+    <p class="authors">28 single-hand and 5 two-hand gestures · 24 unchanged reconstructions · 9 proposed edits</p>
+    <div class="abstract">Compare each studio photo with the <b>benchmark target</b>. Drag the mesh to orbit, scroll or pinch to zoom, or choose a preset view. Use <b>Expand ↗</b> to inspect a gesture closely and switch the nine edits back to their raw WiLoR scans. The crossed-wrist targets include inferred forearms, not reconstructed anatomy.</div>
+    <nav class="downloads" aria-label="Review resources"><a href="photos/all_33.jpg">All 33 at a glance</a><a href="photos/all_33.pdf">33-page comparison PDF</a><a href="../">Original raw review</a></nav>
+  </header>
+  <section id="gallery">
+    <h2>Gesture gallery</h2>
+    <p class="lead">Rate the benchmark target, not the raw comparison. Notes are saved in this browser, separately from the original review. Export a copy to share them.</p>
+    <div class="toolbar"><div class="tabs">
+      <button class="pill on" data-filter="all">All (33)</button><button class="pill" data-filter="asamyuta">Single-hand (28)</button>
+      <button class="pill" data-filter="samyuta">Two-hand (5)</button><button class="pill" data-filter="corrected">Edited targets (9)</button>
+      <button class="pill" data-filter="edit">Needs edit (<span id="cnt-edit">0</span>)</button>
+      <input id="search" class="search" type="search" aria-label="Search gestures" placeholder="Search gestures…">
+    </div><div class="rev-actions"><span class="progress" id="rev-progress">0 / 33 reviewed</span>
+      <button class="primary" id="btn-copy">Copy review summary</button><button class="pill" id="btn-dl">Download JSON</button>
+    </div></div>
+    <noscript>Enable JavaScript to rotate the meshes, or open the photo sheet or PDF above.</noscript>
+    <p id="webgl-error" hidden>3D rendering is unavailable in this browser. Enable WebGL or use the photo sheet and PDF above.</p>
+    <div class="grid" id="mudra-grid"></div>
+  </section>
+  <footer>HastaBench · Native MANO hand targets · Original studio photographs: NatyasutraOnline · 3D viewer: Three.js</footer>
+</main>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="m-title"><div class="modal-box">
+  <div class="modal-head"><div><strong id="m-title"></strong> <em id="m-meaning"></em></div>
+    <div class="cam-group" style="flex-wrap:wrap"><div id="m-cams" class="cam-group"></div>
+      <button class="pill" id="m-edit" hidden>Show raw scan</button><button class="pill" id="m-wire">Wireframe</button>
+      <button class="pill" id="m-skel">Keypoints</button><button class="pill" id="m-close">Close ✕</button>
+    </div></div>
+  <div class="modal-body"><div class="modal-ref"><img id="m-img" alt="Studio gesture reference"><div>
+    <button class="mini-btn on" id="m-ref-photo">Studio photo</button><button class="mini-btn" id="m-ref-ov">Raw WiLoR overlay</button></div>
+    <p id="m-desc" style="color:#cbd5e1;text-align:center;padding:0 12px"></p></div><div id="modal-3d"></div></div>
+</div></div>
+<div id="toast" role="status"></div>
+<script src="lib/three.min.js"></script><script src="lib/OrbitControls.js"></script>
+<script src="data/wilor_mudras.js"></script><script src="data/mano_edits.js"></script><script src="review.js"></script>
+</body></html>
