@@ -13,11 +13,11 @@ announcements:
   limit: 7 # leave blank to include all the news in the `_news` folder
 ---
 
-> Research Engineer in the **Algorithms and Applications** team at [IBM Research](https://research.ibm.com/), working on AI and quantum algorithms for solving partial differential equations.
+> I’m a **Research Engineer** at [IBM Research](https://research.ibm.com/). As part of the **core post-training team**, I help train the next generation of [**Granite**](https://www.ibm.com/granite) large language models.
 >
-> Previously interned at [Microsoft Research India](https://www.microsoft.com/en-us/research/lab/microsoft-research-india/), IBM Research, and [CognitiveLab](https://www.cognitivelab.in/). Computer Science graduate from [PES University](https://pes.edu/), Bangalore.
+> I graduated from [PES University](https://pes.edu/) in Bengaluru with a degree in computer science.
 
-I’m interested in **multimodal AI**, **AI for science**, and **quantum algorithms**—especially where AI and quantum computing meet. At [IBM Research](https://research.ibm.com/), I’m exploring classical and quantum methods for scientific computing, with a focus on partial differential equations.
+My research interests include **language model post-training**, **multimodal AI**, and **AI for science**. Earlier at IBM Research, I explored AI and quantum algorithms for solving partial differential equations.
 
 Previously, I interned with the Advanced Reasoning team at [Microsoft Research India](https://www.microsoft.com/en-us/research/lab/microsoft-research-india/), working on synthetic environments, reinforcement learning, and tool use for small language models. During an earlier IBM Research internship, I built agentic and retrieval-augmented tools for quantum workflows.
 

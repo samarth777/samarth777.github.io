@@ -8,16 +8,17 @@
     - name: Location
       value: Bengaluru, India
     - name: Research Interests
-      value: AI for science, quantum algorithms, scientific computing, language models
+      value: Language model post-training, multimodal AI, AI for science, quantum algorithms, scientific computing
 
 - title: Experience
   type: time_table
   contents:
-    - title: Research Engineer — Algorithms and Applications
+    - title: Research Engineer
       institution: IBM Research, Bengaluru, India
       year: July 2026 - Present
       description:
-        - Developing AI and quantum algorithms for scientific computing, with a current focus on solving partial differential equations.
+        - Training the next generation of Granite large language models as part of IBM’s core post-training team since October 2026.
+        - Previously explored AI and quantum algorithms for solving partial differential equations on the Algorithms and Applications team.
     - title: Research Intern — Advanced Reasoning
       institution: Microsoft Research India, Bengaluru, India
       year: January 2026 - June 2026

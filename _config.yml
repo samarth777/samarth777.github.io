@@ -9,11 +9,11 @@ last_name: P
 contact_note: >
   Email is the best way to reach me.
 description: > # the ">" symbol means to ignore newlines until "footer_text:"
-  Personal website of Samarth P, a Research Engineer at IBM Research working on AI and quantum algorithms for scientific computing.
+  Samarth P is a Research Engineer at IBM Research on the core post-training team for the next generation of Granite large language models.
 footer_text: >
   Powered by <a href="https://jekyllrb.com/" target="_blank">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio">al-folio</a> theme.
   Hosted by <a href="https://pages.github.com/" target="_blank">GitHub Pages</a>.
-keywords: Samarth P, IBM Research, AI for Science, Quantum Computing, Partial Differential Equations, Machine Learning, Multilingual AI
+keywords: Samarth P, IBM Research, IBM Granite, LLM Post-Training, Large Language Models, Multimodal AI, AI for Science, Quantum Computing
 lang: en # the language of your site (for example: en, fr, cn, ru, etc.)
 icon: space-favicon.png # image used as the favicon from /assets/img/
 
